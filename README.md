@@ -2,7 +2,7 @@
 
 A simple web app for medical representatives (MRs) to plan doctor visits, record what happened, and learn from their own visit data.
 
-**Live app:** https://YOUR-USERNAME.github.io/mr-visit-planner/
+**Live app:**https://nandani1905.github.io/MR-VISIT-PLANNER/
 
 ## The problem
 
@@ -56,4 +56,4 @@ HTML, CSS and JavaScript in a single file. No libraries or backend.
 
 ## Author
 
-Your name here
+Nandani kumari

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MR Visit Planner and Insights</title>
+<meta name="claude:search" content="A medical representative's visit tracker with analytics. The user plans doctor visits, records the outcome, samples and orders after each visit, and sees charts, key findings, a doctor follow-up list and a CSV export for the last 90 days. Looks like a clinic route sheet with a small dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#16231f;--mute:#5d6e68;--line:#d5dfda;--acc:#0f6b57;--acc2:#e3f1ec;--warn:#b4561b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1815;--card:#17231f;--ink:#e6efeb;--mute:#93a69f;--line:#2a3a35;--acc:#4cc2a4;--acc2:#16312a;--warn:#e8925a}}
+:root[data-theme="dark"]{--bg:#0f1815;--card:#17231f;--ink:#e6efeb;--mute:#93a69f;--line:#2a3a35;--acc:#4cc2a4;--acc2:#16312a;--warn:#e8925a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3","Segoe UI",system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:20px 16px 48px}
+h1{font:700 28px/1.15 Georgia,"Times New Roman",serif;margin:0 0 12px}
+h2{font:700 20px/1.2 Georgia,serif;margin:26px 0 10px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;background:var(--card);color:var(--acc);border:1px solid var(--line)}
+.tab.sel{background:var(--acc);color:#fff;border-color:var(--acc)}
+.datebar{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+.datebar input,.datebar select{flex:1}
+.stats,.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.stat b{display:block;font-size:24px;color:var(--acc)}
+.stat span{color:var(--mute);font-size:14px;line-height:1.2;display:block}
+ul{list-style:none;margin:0;padding:0}
+.visit{display:grid;grid-template-columns:52px 1fr;gap:0 10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:6px;padding:12px;margin-bottom:10px}
+.visit.done,.plan.done{border-left-color:var(--line)}
+.visit.done .dr,.plan.done .pt{text-decoration:line-through;opacity:.6}
+.time{font-weight:700;color:var(--acc);font-size:15px}
+.dr{font-weight:700;font-size:17px}
+.spec{color:var(--mute);font-size:14px}
+.why{margin:6px 0 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.tag{background:var(--acc2);color:var(--acc);border-radius:4px;padding:2px 8px;font-size:13px}
+.tag.w{background:transparent;color:var(--warn);border:1px solid var(--warn)}
+.panel{margin-top:10px;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.panel label{font-size:14px;color:var(--mute)}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#fff;padding:8px 14px;min-height:40px}
+button.ghost{background:transparent;color:var(--acc)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.plan{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:6px;padding:12px;margin-bottom:10px}
+.plan .when{color:var(--warn);font-size:14px;font-weight:600;display:block}
+.add{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;display:grid;gap:8px}
+input,textarea,select{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.empty{color:var(--mute);padding:12px;border:1px dashed var(--line);border-radius:6px;margin-bottom:10px}
+.find{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:6px;padding:10px 12px;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:96px 1fr 30px;gap:8px;align-items:center;margin-bottom:6px;font-size:14px}
+.bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{background:var(--acc2);border-radius:4px;height:14px}
+.bf{background:var(--acc);height:100%;border-radius:4px}
+.bv{text-align:right;color:var(--mute)}
+.note{color:var(--mute);font-size:14px;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+<h1>MR visit planner</h1>
+<div class="tabs"><button class="tab sel" id="tPlan" type="button">Plan</button><button class="tab" id="tIns" type="button">Insights</button></div>
+
+<section id="vPlan">
+<div class="datebar"><button class="ghost" id="prev" type="button" aria-label="Previous day">‹</button><input type="date" id="selDate"><button class="ghost" id="next" type="button" aria-label="Next day">›</button><button class="ghost" id="tod" type="button">Today</button></div>
+<div class="stats">
+<div class="stat"><b id="sTotal">0</b><span>visits</span></div>
+<div class="stat"><b id="sDone">0</b><span>completed</span></div>
+<div class="stat"><b id="sLeft">0</b><span>remaining</span></div>
+</div>
+<h2>Schedule</h2>
+<ul id="visits"></ul>
+<h2>Add a visit</h2>
+<div class="add">
+<div class="row"><input id="fDr" list="dlDr" placeholder="Doctor name"><input id="fTime" type="time" value="09:00"></div>
+<div class="row"><input id="fSpec" list="dlSpec" placeholder="Specialty"><input id="fProd" list="dlProd" placeholder="Product to discuss"></div>
+<textarea id="fWhy" rows="2" placeholder="Why are you meeting them?"></textarea>
+<button id="addBtn" type="button">Add visit</button>
+</div>
+<datalist id="dlDr"></datalist><datalist id="dlSpec"></datalist><datalist id="dlProd"></datalist>
+<h2>Upcoming plan and ideas</h2>
+<ul id="plans"></ul>
+<div class="add">
+<div class="row"><input id="pTitle" placeholder="Plan or idea"><input id="pWhen" placeholder="When? e.g. Next week"></div>
+<button id="addPlan" type="button" class="ghost">Add to plan</button>
+</div>
+</section>
+
+<section id="vIns" hidden>
+<div class="datebar"><select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select><button class="ghost" id="csv" type="button">Export CSV</button></div>
+<div class="kpis" id="kpis"></div>
+<h2>Key findings</h2><div id="finds"></div>
+<h2>Completed visits per day</h2><div id="cDay"></div>
+<h2>By specialty</h2><div id="cSpec"></div>
+<h2>By product</h2><div id="cProd"></div>
+<h2>Visit outcomes</h2><div id="cOut"></div>
+<h2>Doctors and follow-ups</h2><ul id="docs"></ul>
+</section>
+<p class="note">Your data stays on this device for 90 days. Export to CSV to open it in Excel, Power BI or Python.</p>
+</main>
+<script>
+(function(){
+var KEY="mr-planner-v3",OLD="mr-planner-v2",KEEP=90,GAP=14;
+function iso(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
+function addDays(s,n){var d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return iso(d)}
+function el(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n}
+function $(id){return document.getElementById(id)}
+var today=iso(new Date()),sel=today,state={visits:[],plans:[]};
+try{var r=localStorage.getItem(KEY);if(r){state=JSON.parse(r)}else{var o=localStorage.getItem(OLD);if(o){var s=JSON.parse(o);Object.keys(s.days||{}).forEach(function(k){s.days[k].forEach(function(v){v.date=k;state.visits.push(v)})});state.plans=s.plans||[]}}}catch(e){}
+if(!state.visits)state.visits=[];if(!state.plans)state.plans=[];
+var cut=addDays(today,-(KEEP-1));
+state.visits=state.visits.filter(function(x){return x.date>=cut});
+state.plans=state.plans.filter(function(p){return !(p.done&&p.doneOn&&p.doneOn<cut)});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function fmt(s){return new Date(s+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"})}
+
+function fillLists(){
+[["dlDr","dr"],["dlSpec","spec"],["dlProd","prod"]].forEach(function(p){
+var seen={},l=$(p[0]);l.innerHTML="";
+state.visits.forEach(function(v){var k=v[p[1]];if(k&&!seen[k]){seen[k]=1;var o=el("option");o.value=k;l.appendChild(o)}})})}
+
+function field(lbl,node){var w=el("div");w.appendChild(el("label",null,lbl));w.appendChild(node);return w}
+
+function renderPlan(){
+$("selDate").value=sel;
+var vs=state.visits.filter(function(x){return x.date===sel});
+vs.sort(function(a,b){return a.t<b.t?-1:1});
+var v=$("visits");v.innerHTML="";
+if(!vs.length)v.appendChild(el("li","empty","No visits on this day. Add the doctor you plan to meet below."));
+vs.forEach(function(x){
+var li=el("li","visit"+(x.done?" done":""));
+li.appendChild(el("div","time",x.t));
+var c=el("div");
+c.appendChild(el("div","dr",x.dr));
+if(x.spec)c.appendChild(el("div","spec",x.spec));
+c.appendChild(el("p","why",x.why));
+var tg=el("div","tags");
+if(x.prod)tg.appendChild(el("span","tag",x.prod));
+if(x.done){
+if(x.outcome)tg.appendChild(el("span","tag",x.outcome));
+if(x.samples)tg.appendChild(el("span","tag",x.samples+" samples"));
+if(x.orders)tg.appendChild(el("span","tag",x.orders+" orders"));
+if(x.next)tg.appendChild(el("span","tag w","Next visit "+fmt(x.next)))}
+var b=el("button",x.done?"ghost":"",x.done?"Undo":"Mark done");b.type="button";
+b.onclick=function(){if(x.done){x.done=false}else{x.open=!x.open}save();renderAll()};
+var d=el("button","ghost","Remove");d.type="button";
+d.onclick=function(){state.visits.splice(state.visits.indexOf(x),1);save();renderAll()};
+tg.appendChild(b);tg.appendChild(d);c.appendChild(tg);
+if(x.done&&x.notes)c.appendChild(el("p","spec","Notes: "+x.notes));
+if(x.open&&!x.done){
+var p=el("div","panel");
+var oc=el("select");["Interested","Neutral","Not interested"].forEach(function(t){var o=el("option",null,t);o.value=t;oc.appendChild(o)});
+var sm=el("input");sm.type="number";sm.min=0;sm.value=0;
+var od=el("input");od.type="number";od.min=0;od.value=0;
+var nx=el("input");nx.type="date";
+var nt=el("textarea");nt.rows=2;nt.placeholder="Notes from the meeting";
+var sv=el("button",null,"Save result");sv.type="button";
+sv.onclick=function(){x.done=true;x.open=false;x.outcome=oc.value;x.samples=+sm.value||0;x.orders=+od.value||0;x.next=nx.value;x.notes=nt.value.trim();save();renderAll()};
+var cn=el("button","ghost","Cancel");cn.type="button";cn.onclick=function(){x.open=false;renderAll()};
+p.appendChild(field("How did the doctor respond?",oc));
+var r2=el("div","row");r2.appendChild(field("Samples given",sm));r2.appendChild(field("Orders promised",od));p.appendChild(r2);
+p.appendChild(field("Next visit date (optional)",nx));p.appendChild(nt);
+var r3=el("div","row");r3.appendChild(sv);r3.appendChild(cn);p.appendChild(r3);c.appendChild(p)}
+li.appendChild(c);v.appendChild(li)});
+var done=vs.filter(function(x){return x.done}).length;
+$("sTotal").textContent=vs.length;$("sDone").textContent=done;$("sLeft").textContent=vs.length-done;
+var p=$("plans");p.innerHTML="";
+if(!state.plans.length)p.appendChild(el("li","empty","No plans yet. Add an idea or follow-up below."));
+state.plans.forEach(function(x,i){
+var li=el("li","plan"+(x.done?" done":""));
+if(x.when)li.appendChild(el("span","when",x.when));
+li.appendChild(el("b","pt",x.title));
+var tg=el("div","tags");
+var m=el("button",x.done?"ghost":"",x.done?"Undo":"Mark done");m.type="button";
+m.onclick=function(){x.done=!x.done;x.doneOn=x.done?today:null;save();renderAll()};
+var r=el("button","ghost","Remove");r.type="button";
+r.onclick=function(){state.plans.splice(i,1);save();renderAll()};
+tg.appendChild(m);tg.appendChild(r);li.appendChild(tg);p.appendChild(li)});
+fillLists()}
+
+function tally(arr,fn){var m={};arr.forEach(function(x){var k=fn(x);if(k)m[k]=(m[k]||0)+1});
+return Object.keys(m).map(function(k){return [k,m[k]]}).sort(function(a,b){return b[1]-a[1]}).slice(0,6)}
+function bars(id,rows){var c=$(id);c.innerHTML="";
+if(!rows.length){c.appendChild(el("div","empty","Not enough data yet. Complete some visits first."));return}
+var mx=Math.max.apply(null,rows.map(function(r){return r[1]}))||1;
+rows.forEach(function(r){var w=el("div","bar");w.appendChild(el("span","bl",r[0]));
+var t=el("div","bt"),f=el("div","bf");f.style.width=(r[1]/mx*100)+"%";t.appendChild(f);w.appendChild(t);w.appendChild(el("span","bv",r[1]));c.appendChild(w)})}
+function sum(a,k){return a.reduce(function(s,x){return s+(x[k]||0)},0)}
+
+function renderIns(){
+var n=+$("range").value,from=addDays(today,-(n-1));
+var all=state.visits.filter(function(x){return x.date>=from&&x.date<=today});
+var done=all.filter(function(x){return x.done});
+var rate=all.length?Math.round(done.length/all.length*100):0;
+var docs={};done.forEach(function(x){docs[x.dr.toLowerCase()]=1});
+var withOut=done.filter(function(x){return x.outcome});
+var inter=withOut.filter(function(x){return x.outcome==="Interested"}).length;
+var irate=withOut.length?Math.round(inter/withOut.length*100):0;
+var k=[[all.length,"visits planned"],[rate+"%","completion rate"],[Object.keys(docs).length,"doctors met"],[sum(done,"samples"),"samples given"],[sum(done,"orders"),"orders promised"],[irate+"%","interested"]];
+var K=$("kpis");K.innerHTML="";k.forEach(function(z){var d=el("div","stat");d.appendChild(el("b",null,z[0]));d.appendChild(el("span",null,z[1]));K.appendChild(d)});
+var days=[];for(var i=Math.min(n,14)-1;i>=0;i--){var dd=addDays(today,-i);days.push([fmt(dd),done.filter(function(x){return x.date===dd}).length])}
+bars("cDay",done.length?days:[]);
+bars("cSpec",tally(done,function(x){return x.spec}));
+bars("cProd",tally(done,function(x){return x.prod}));
+bars("cOut",tally(withOut,function(x){return x.outcome}));
+var g={};state.visits.forEach(function(x){if(!x.done)return;var key=x.dr.toLowerCase(),o=g[key]||(g[key]={dr:x.dr,spec:x.spec,n:0,last:"",inter:0,orders:0,next:""});
+o.n++;o.orders+=x.orders||0;if(x.outcome==="Interested")o.inter++;if(x.date>=o.last){o.last=x.date;o.next=x.next||""}});
+var list=Object.keys(g).map(function(q){var o=g[q];o.gap=Math.round((new Date(today)-new Date(o.last))/864e5);o.due=(o.next&&o.next<=today)||o.gap>=GAP;return o}).sort(function(a,b){return (b.due-a.due)||(b.n-a.n)});
+var D=$("docs");D.innerHTML="";
+if(!list.length)D.appendChild(el("li","empty","Doctors you complete visits with will appear here."));
+list.forEach(function(o){var li=el("li","plan"+(o.due?"":" done"));
+li.appendChild(el("b","pt",o.dr+(o.spec?" ("+o.spec+")":"")));
+var tg=el("div","tags");tg.appendChild(el("span","tag",o.n+" visits"));tg.appendChild(el("span","tag","Last visit "+fmt(o.last)));
+if(o.inter)tg.appendChild(el("span","tag",o.inter+" interested"));if(o.orders)tg.appendChild(el("span","tag",o.orders+" orders"));
+if(o.due)tg.appendChild(el("span","tag w",o.next&&o.next<=today?"Follow-up due":"No visit for "+o.gap+" days"));
+li.appendChild(tg);D.appendChild(li)});
+var F=[];
+if(all.length){F.push("You completed "+done.length+" of "+all.length+" planned visits ("+rate+"%)."+(rate<70?" Try planning fewer visits per day so more get done.":" Good follow-through."))}
+var wd=tally(done,function(x){return new Date(x.date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long"})});
+if(wd.length)F.push("Your most productive day is "+wd[0][0]+" with "+wd[0][1]+" completed visits.");
+var sp=tally(done,function(x){return x.spec});if(sp.length)F.push("You meet "+sp[0][0]+" doctors most often ("+sp[0][1]+" visits).");
+if(withOut.length)F.push(irate+"% of doctors showed interest. "+(done.length?"You average "+(sum(done,"orders")/done.length).toFixed(1)+" orders per completed visit.":""));
+var due=list.filter(function(o){return o.due}).length;if(due)F.push(due+" doctor"+(due>1?"s need":" needs")+" a follow-up visit.");
+var f=$("finds");f.innerHTML="";
+if(!F.length)f.appendChild(el("div","empty","Complete and record some visits to see findings here."));
+F.forEach(function(t){f.appendChild(el("div","find",t))})}
+
+function csvEsc(v){v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+$("csv").onclick=function(){
+var h=["date","time","doctor","specialty","product","reason","status","outcome","samples","orders","next_visit","notes"];
+var rows=[h.join(",")];
+state.visits.slice().sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(x){
+rows.push([x.date,x.t,x.dr,x.spec,x.prod,x.why,x.done?"done":"planned",x.outcome,x.samples,x.orders,x.next,x.notes].map(csvEsc).join(","))});
+try{var b=new Blob([rows.join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="mr-visits.csv";document.body.appendChild(a);a.click();a.remove()}catch(e){}};
+
+function renderAll(){renderPlan();renderIns()}
+function tab(p){$("vPlan").hidden=!p;$("vIns").hidden=p;$("tPlan").className="tab"+(p?" sel":"");$("tIns").className="tab"+(p?"":" sel")}
+$("tPlan").onclick=function(){tab(true)};$("tIns").onclick=function(){tab(false);renderIns()};
+$("range").onchange=renderIns;
+$("prev").onclick=function(){sel=addDays(sel,-1);renderPlan()};
+$("next").onclick=function(){sel=addDays(sel,1);renderPlan()};
+$("tod").onclick=function(){sel=today;renderPlan()};
+$("selDate").onchange=function(){if(this.value){sel=this.value;renderPlan()}};
+$("addBtn").onclick=function(){
+var dr=$("fDr").value.trim();if(!dr){$("fDr").focus();return}
+state.visits.push({date:sel,t:$("fTime").value||"09:00",dr:dr,spec:$("fSpec").value.trim(),prod:$("fProd").value.trim(),why:$("fWhy").value.trim()||"Reason not added.",done:false});
+["fDr","fSpec","fProd","fWhy"].forEach(function(i){$(i).value=""});save();renderAll()};
+$("addPlan").onclick=function(){
+var t=$("pTitle").value.trim();if(!t){$("pTitle").focus();return}
+state.plans.push({title:t,when:$("pWhen").value.trim(),done:false});
+$("pTitle").value="";$("pWhen").value="";save();renderAll()};
+renderAll();
+})();
+</script>
+</body>
+</html>
